@@ -135,3 +135,13 @@ test('public files hold the short demo only', () => {
   )
   assert.equal(defaults.intro, '')
 })
+
+test('all published regional tiles and coverage masks are present', () => {
+  const grid = JSON.parse(readFileSync('src/mapIndex.json', 'utf8'))
+  assert.equal(grid.masks.length, 15)
+  assert.equal(new Set(grid.masks).size, 15)
+  for (const key of grid.masks) assert.ok(existsSync('public/maps/' + key + '.jpg'), key)
+  for (const key of grid.tiles) assert.ok(existsSync('public/maps/layers-v1/' + key + '.jpg'), key)
+  const png = readFileSync('public/maps/layers-v1/coverage.png')
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1500, 900])
+})

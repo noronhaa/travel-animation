@@ -52,6 +52,7 @@ try {
   await p.screenshot({ path: 'qa/clear-journey.png' })
   await tap('Settings')
   assert.equal(await p.getByRole('button', { name: '45s' }).getAttribute('aria-pressed'), 'true')
+  assert.equal(await p.getByLabel('Title', { exact: true }).inputValue(), '2026 recap')
   await tap('Custom')
   await p.getByLabel('Seconds').fill('4')
   await p.getByLabel('Seconds').press('Enter')

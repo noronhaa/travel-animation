@@ -55,18 +55,19 @@ function buildFilm(trip: Trip) {
   return compile(fullControls ? trip : simpleTrip(trip))
 }
 
+const defaultTitle = '2026 recap'
 const id = () => crypto.randomUUID()
 const demo = (stops: Stop[]): Trip => ({
   id: id(),
   name: 'Asia demo',
   stops,
-  settings: { ...defaults, seconds: 30, intro: 'My travels' },
+  settings: { ...defaults, seconds: 30, intro: defaultTitle },
 })
 const newTrip = (name: string, stops: Stop[]): Trip => ({
   id: id(),
   name: name || 'Untitled trip',
   stops,
-  settings: { ...defaults, pace: 'Original', intro: name },
+  settings: { ...defaults, pace: 'Original', intro: name || defaultTitle },
 })
 function download(url: string, name: string) {
   const link = document.createElement('a')
@@ -268,8 +269,9 @@ function App({
     [ready, loaded] = useState(false),
     [error, fail] = useState('')
   const [pinRequest, requestPin] = useState(0)
-  const [size, res] = useState(fullControls ? 1080 : 720),
-    [fps, rate] = useState(30),
+  const [attempt, setAttempt] = useState<{ size: number; fps: number; retry: boolean } | null>(null)
+  const [size, res] = useState(1080),
+    [fps, rate] = useState(60),
     [progress, report] = useState(-1),
     [result, url] = useState(''),
     [video, setVideo] = useState<File | null>(null)
@@ -426,7 +428,16 @@ function App({
     fail('')
     controller.current = new AbortController()
     try {
-      const b = await encode(atlas, film, size, fps, controller.current.signal, report)
+      setAttempt(null)
+      const b = await encode(
+        atlas,
+        film,
+        size,
+        fps,
+        controller.current.signal,
+        report,
+        (size, fps, retry) => setAttempt({ size, fps, retry }),
+      )
       const file = URL.createObjectURL(b)
       setVideo(new File([b], fileName, { type: 'video/mp4' }))
       url(file)
@@ -756,7 +767,9 @@ function App({
           {!result && !busy && (
             <>
               {!fullControls && import.meta.env.VITE_QUALITY_OPTIONS !== 'true' ? (
-                <strong>HD · 720p · 30 fps</strong>
+                <strong>
+                  {size === 1080 ? 'Full HD' : 'HD'} · {size}p · {fps} fps
+                </strong>
               ) : fullControls ? (
                 <div className="pair">
                   <label>
@@ -780,7 +793,8 @@ function App({
               <p>
                 Silent MP4 · {w} × {h} · H.264
                 <br />
-                Rendered on this device. Keep this tab open until the download starts.
+                Rendered on this device. Quality adjusts automatically if needed. Keep this tab open
+                until the download starts.
               </p>
               <button className="primary" onClick={render}>
                 <Download />
@@ -790,6 +804,11 @@ function App({
           )}
           {busy && (
             <>
+              <small role="status">
+                {attempt
+                  ? (attempt.retry ? 'Retrying · ' : '') + attempt.size + 'p · ' + attempt.fps + ' fps'
+                  : 'Checking video support…'}
+              </small>
               <progress value={progress} max={1} />
               <div className="row between">
                 <span>Rendering · {Math.floor(progress * 100)}%</span>
@@ -801,6 +820,11 @@ function App({
           )}
           {result && (
             <>
+              {attempt && (
+                <strong>
+                  Exported · {attempt.size}p · {attempt.fps} fps
+                </strong>
+              )}
               <video controls playsInline src={result} />
               {canShare(video) && (
                 <button className="primary" onClick={() => shareVideo(video!).catch(() => {})}>

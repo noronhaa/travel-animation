@@ -31,7 +31,7 @@ try {
     await p.screenshot({ path: 'qa/preview' + width + '.png' })
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
     await p.locator('.action .primary').tap()
-    assert.match(await p.locator('dialog').innerText(), /720p · 30 fps/)
+    assert.match(await p.locator('dialog').innerText(), /1080p · 60 fps/)
     await p.getByRole('button', { name: 'Close', exact: true }).tap()
     console.log(width, 'OK')
   }

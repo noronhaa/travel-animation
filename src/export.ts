@@ -11,6 +11,30 @@ export const canShare = (file: File | null) =>
   !!file && matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [file] })
 export const shareVideo = (file: File) => navigator.share({ files: [file] })
 
+// Test the same profile, level, frame rate and bitrate that the encoder will use.
+async function supportedCodec(width: number, height: number, bitrate: number, fps: number) {
+  // Level 3.1 supports 3600 macroblocks per frame. A 1080 square also needs level 4.
+  const blocks = Math.ceil(width / 16) * Math.ceil(height / 16)
+  const level = fps > 30 ? '2a' : blocks > 3600 ? '28' : '1f'
+  for (const profile of ['6400', '4d00', '42e0']) {
+    const codec = 'avc1.' + profile + level
+    try {
+      const config = await VideoEncoder.isConfigSupported({
+        codec,
+        width,
+        height,
+        bitrate,
+        framerate: fps,
+        latencyMode: 'quality',
+        bitrateMode: 'variable',
+      })
+      if (config.supported) return codec
+    } catch {
+      /* A browser may throw for unsupported profiles. */
+    }
+  }
+}
+
 export async function encode(
   atlas: Atlas,
   film: Film,
@@ -18,26 +42,73 @@ export async function encode(
   fps: number,
   signal: AbortSignal,
   onProgress: (n: number) => void,
+  onAttempt: (size: number, fps: number, retry: boolean) => void,
 ) {
-  const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, canEncodeVideo } =
-    await import('mediabunny')
+  if (typeof VideoEncoder === 'undefined')
+    throw Error('Video export needs a browser with H.264 encoding. Try an updated browser over HTTPS.')
+  const options = [
+    [size, fps],
+    [1080, 30],
+    [720, 30],
+  ].filter(([s, f], i) => !i || (s <= size && f <= fps && (s !== size || f !== fps)))
+  let failed = false
+  await preload(film)
+  for (const [s, f] of options) {
+    signal.throwIfAborted()
+    const [w, h] = dimensions(film.trip.settings.ratio, s)
+    const bitrate = s === 1080 ? (f === 60 ? 20_000_000 : 12_000_000) : f === 60 ? 12_000_000 : 8_000_000
+    const codec = await supportedCodec(w, h, bitrate, f)
+    if (!codec) continue
+    signal.throwIfAborted()
+    onProgress(0)
+    onAttempt(s, f, failed)
+    try {
+      return await renderAttempt(atlas, film, s, f, signal, onProgress, bitrate, codec)
+    } catch (error) {
+      signal.throwIfAborted()
+      if (atlas.renderer.getContext().isContextLost())
+        throw Error('The graphics context was lost. Reload the page and try a shorter trip.')
+      console.warn('Export failed at ' + s + 'p ' + f + ' fps', error)
+      failed = true
+    }
+  }
+  signal.throwIfAborted()
+  throw Error(
+    failed
+      ? 'Export failed at all available qualities. Try a shorter video or another device.'
+      : 'This browser cannot encode this video. Try an updated browser or another device.',
+  )
+}
+
+async function renderAttempt(
+  atlas: Atlas,
+  film: Film,
+  size: number,
+  fps: number,
+  signal: AbortSignal,
+  onProgress: (n: number) => void,
+  bitrate: number,
+  fullCodecString: string,
+) {
+  const { BufferTarget, CanvasSource, Mp4OutputFormat, Output } = await import('mediabunny')
+  signal.throwIfAborted()
   const canvas = document.createElement('canvas')
   const [width, height] = dimensions(film.trip.settings.ratio, size)
   canvas.width = width
   canvas.height = height
-  const bitrate = Math.round(width * height * fps * 0.155)
-  if (!(await canEncodeVideo('avc', { width, height, bitrate })))
-    throw new Error(
-      'This browser cannot create the video. Update it, or open this page in Chrome on a computer.',
-    )
-  await preload(film)
   const output = new Output({
     target: new BufferTarget(),
     format: new Mp4OutputFormat({ fastStart: 'in-memory' }),
   })
-  const video = new CanvasSource(canvas, { codec: 'avc', bitrate, keyFrameInterval: 2 })
+  const video = new CanvasSource(canvas, {
+    codec: 'avc',
+    fullCodecString,
+    bitrate,
+    bitrateMode: 'variable',
+    latencyMode: 'quality',
+    keyFrameInterval: 2,
+  })
   output.addVideoTrack(video, { frameRate: fps })
-  await output.start()
   // A phone that locks its screen suspends the tab and stalls the render.
   let lock: WakeLockSentinel | undefined
   const keepAwake = async () => {
@@ -46,11 +117,14 @@ export async function encode(
   }
   document.addEventListener('visibilitychange', keepAwake)
   try {
+    await output.start()
     await keepAwake()
     const frames = Math.ceil(film.duration * fps)
     for (let n = 0; n < frames; n++) {
       signal.throwIfAborted()
       await draw(atlas, canvas, film, n / fps, undefined, true)
+      signal.throwIfAborted()
+      if (atlas.renderer.getContext().isContextLost()) throw Error('Graphics context lost')
       await video.add(n / fps, 1 / fps)
       if (n % 6 === 0) {
         onProgress(n / frames)
@@ -59,11 +133,13 @@ export async function encode(
     }
     signal.throwIfAborted()
     await output.finalize()
+    signal.throwIfAborted()
     return new Blob([output.target.buffer!], { type: 'video/mp4' })
   } catch (e) {
     if (output.state === 'started') await output.cancel()
     throw e
   } finally {
+    canvas.width = canvas.height = 1
     document.removeEventListener('visibilitychange', keepAwake)
     void lock?.release().catch(() => {})
   }
