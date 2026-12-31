@@ -1,0 +1,137 @@
+[
+  {
+    "via": "flight",
+    "name": "London",
+    "code": "GB",
+    "date": "",
+    "lat": 51.5074,
+    "lon": -0.1278,
+    "country": "United Kingdom"
+  },
+  {
+    "via": "flight",
+    "name": "Bangkok",
+    "code": "TH",
+    "date": "2025-12",
+    "lat": 13.7563,
+    "lon": 100.5018,
+    "country": "Thailand"
+  },
+  {
+    "via": "flight",
+    "name": "Phuket",
+    "code": "TH",
+    "date": "2025-12",
+    "lat": 7.9519,
+    "lon": 98.3381,
+    "country": "Thailand"
+  },
+  {
+    "via": "flight",
+    "name": "Colombo",
+    "code": "LK",
+    "date": "2025-12",
+    "lat": 6.9271,
+    "lon": 79.8612,
+    "country": "Sri Lanka"
+  },
+  {
+    "via": "flight",
+    "name": "Siem Reap",
+    "code": "KH",
+    "date": "2026-02",
+    "lat": 13.3633,
+    "lon": 103.8564,
+    "country": "Cambodia"
+  },
+  {
+    "via": "bus",
+    "name": "Phnom Penh",
+    "code": "KH",
+    "date": "2026-02",
+    "lat": 11.5564,
+    "lon": 104.9282,
+    "country": "Cambodia"
+  },
+  {
+    "via": "bus",
+    "name": "Ho Chi Minh City",
+    "code": "VN",
+    "date": "2026-02",
+    "lat": 10.8231,
+    "lon": 106.6297,
+    "country": "Vietnam"
+  },
+  {
+    "via": "flight",
+    "name": "Hanoi",
+    "code": "VN",
+    "date": "2026-03",
+    "lat": 21.0285,
+    "lon": 105.8542,
+    "country": "Vietnam"
+  },
+  {
+    "via": "flight",
+    "name": "Seoul",
+    "code": "KR",
+    "date": "2026-03",
+    "lat": 37.5665,
+    "lon": 126.978,
+    "country": "South Korea"
+  },
+  {
+    "via": "flight",
+    "name": "Tokyo",
+    "code": "JP",
+    "date": "2026-03",
+    "lat": 35.6762,
+    "lon": 139.6503,
+    "country": "Japan"
+  },
+  {
+    "via": "train",
+    "name": "Kyoto",
+    "code": "JP",
+    "date": "2026-03",
+    "lat": 35.0116,
+    "lon": 135.7681,
+    "country": "Japan"
+  },
+  {
+    "via": "flight",
+    "name": "Cebu City",
+    "code": "PH",
+    "date": "2026-04",
+    "lat": 10.3157,
+    "lon": 123.8854,
+    "country": "Philippines"
+  },
+  {
+    "via": "flight",
+    "name": "Singapore",
+    "code": "SG",
+    "date": "2026-07",
+    "lat": 1.3521,
+    "lon": 103.8198,
+    "country": "Singapore"
+  },
+  {
+    "via": "flight",
+    "name": "Kuala Lumpur",
+    "code": "MY",
+    "date": "2026-07",
+    "lat": 3.139,
+    "lon": 101.687,
+    "country": "Malaysia"
+  },
+  {
+    "via": "flight",
+    "name": "Jakarta",
+    "code": "ID",
+    "date": "2026-10",
+    "lat": -6.2088,
+    "lon": 106.8456,
+    "country": "Indonesia"
+  }
+]

@@ -1,0 +1,7 @@
+services:
+  travel-animation:
+    build: .
+    restart: unless-stopped
+    ports:
+      # Only the host's own Nginx can reach this. It must add HTTPS.
+      - '127.0.0.1:8085:80'
