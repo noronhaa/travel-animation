@@ -22,7 +22,7 @@ try {
   await p.locator('.results button').first().tap()
   await p.locator('.project').tap()
   await p.locator('dialog input').first().fill('Keep me')
-  await p.getByRole('button', { name: /Fresh Asia demo/ }).tap()
+  await p.getByRole('button', { name: /Fresh 2026 Recap/ }).tap()
 
   await tap('Settings')
   await tap('45s')
@@ -34,10 +34,10 @@ try {
   await tap('Clear all')
   await tap('Clear journey')
   assert.equal(await stops.count(), 0)
-  assert.equal(await project(), 'My trip')
+  assert.equal(await project(), '2026 Recap')
   await tap('Undo')
   assert.equal(await stops.count(), 15)
-  assert.equal(await project(), 'Asia demo')
+  assert.equal(await project(), '2026 Recap')
   await tap('Redo')
 
   // The whole trip goes in without leaving the field.
@@ -52,7 +52,7 @@ try {
   await p.screenshot({ path: 'qa/clear-journey.png' })
   await tap('Settings')
   assert.equal(await p.getByRole('button', { name: '45s' }).getAttribute('aria-pressed'), 'true')
-  assert.equal(await p.getByLabel('Title', { exact: true }).inputValue(), '2026 recap')
+  assert.equal(await p.getByLabel('Title', { exact: true }).inputValue(), '2026 Recap')
   await tap('Custom')
   await p.getByLabel('Seconds').fill('4')
   await p.getByLabel('Seconds').press('Enter')
@@ -60,7 +60,7 @@ try {
   const file = p.waitForEvent('download', { timeout: 120000 })
   await tap('Export MP4')
   const video = await file
-  assert.equal(video.suggestedFilename(), 'My trip.mp4')
+  assert.equal(video.suggestedFilename(), '2026 Recap.mp4')
   await video.saveAs('qa/phone.mp4')
   await p.screenshot({ path: 'qa/clear-export.png' })
   await tap('Close')

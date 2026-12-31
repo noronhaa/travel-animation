@@ -54,7 +54,9 @@ try {
   assert.match(await p.locator('dialog').innerText(), /1080p · 60 fps[^]*1080 × 1920/)
   const down = p.waitForEvent('download', { timeout: 60000 })
   await click('Export MP4')
-  await (await down).saveAs('qa/1080.mp4')
+  const mp4 = await down
+  assert.equal(mp4.suggestedFilename(), 'Testing.mp4')
+  await mp4.saveAs('qa/1080.mp4')
   await click('Close')
   await p.reload()
   await p.waitForSelector('canvas')

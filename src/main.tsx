@@ -45,7 +45,7 @@ import { assets, preload } from './draw'
 import { loadCities } from './places'
 import { Studio } from './Studio'
 import { Journey, Design, Modal, StopDialog, Importer, icons } from './Panels'
-import { canShare, dimensions, encode, shareVideo } from './export'
+import { appleMobile, canShare, dimensions, encode, shareVideo } from './export'
 import { Flag } from './Panels'
 import { VideoSettings, Quality, fullControls } from './VideoSettings'
 import { simpleTrip, formatTime } from './simple'
@@ -55,17 +55,17 @@ function buildFilm(trip: Trip) {
   return compile(fullControls ? trip : simpleTrip(trip))
 }
 
-const defaultTitle = '2026 recap'
+const defaultTitle = '2026 Recap'
 const id = () => crypto.randomUUID()
 const demo = (stops: Stop[]): Trip => ({
   id: id(),
-  name: 'Asia demo',
+  name: defaultTitle,
   stops,
   settings: { ...defaults, seconds: 30, intro: defaultTitle },
 })
 const newTrip = (name: string, stops: Stop[]): Trip => ({
   id: id(),
-  name: name || 'Untitled trip',
+  name: name || defaultTitle,
   stops,
   settings: { ...defaults, pace: 'Original', intro: name || defaultTitle },
 })
@@ -281,7 +281,7 @@ function App({
   const last = useRef({ key: '', at: 0 })
   const busy = progress >= 0
   const [w, h] = dimensions(trip.settings.ratio, size)
-  const fileName = (trip.name.replace(/[\\/:*?"<>|]/g, ' ').trim() || 'My trip') + '.mp4'
+  const fileName = (trip.name.replace(/[\\/:*?"<>|]/g, ' ').trim() || defaultTitle) + '.mp4'
 
   useEffect(() => {
     loadCities()
@@ -423,6 +423,22 @@ function App({
     url('')
     setVideo(null)
   }
+  const shareAvailable = canShare(video)
+  async function shareExport() {
+    if (!video) return
+    fail('')
+    try {
+      // Keep the call inside the tap event so Safari has user activation.
+      await shareVideo(video)
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return
+      fail(
+        appleMobile
+          ? 'Couldn’t open sharing. Download to Files, open the MP4 there, then tap Share → Save Video.'
+          : 'Sharing failed. Download the MP4 instead.',
+      )
+    }
+  }
   async function render() {
     report(0)
     fail('')
@@ -441,7 +457,7 @@ function App({
       const file = URL.createObjectURL(b)
       setVideo(new File([b], fileName, { type: 'video/mp4' }))
       url(file)
-      download(file, fileName)
+      if (!appleMobile) download(file, fileName)
     } catch (e) {
       if (!controller.current.signal.aborted) fail((e as Error).message)
     } finally {
@@ -485,7 +501,7 @@ function App({
         </div>
         <button className="project" onClick={() => open('projects')}>
           <Folder />
-          <span>{trip.name || 'Untitled trip'}</span>
+          <span>{trip.name || defaultTitle}</span>
           <ChevronDown />
         </button>
         <div className="row action">
@@ -619,9 +635,7 @@ function App({
             <button
               className="primary"
               onClick={() => {
-                // Clearing the example starts the visitor's own trip, so drop the example's name.
-                const example = trip.id === template.id && trip.name === template.name
-                change({ stops: [], ...(example && { name: 'My trip' }) })
+                change({ stops: [] })
                 select(0)
                 time(0)
                 editing(true)
@@ -737,7 +751,7 @@ function App({
               }}
             >
               <RotateCcw />
-              Fresh Asia demo · 15 stops
+              Fresh 2026 Recap · 15 stops
             </button>
             <button className="text" onClick={() => open('import')}>
               <Download />
@@ -758,7 +772,7 @@ function App({
           <div className="summary">
             <Film />{' '}
             <div>
-              {trip.name}
+              {trip.name || defaultTitle}
               <small>
                 {clock(film.duration)} · {film.legs.length} legs · {trip.settings.ratio}
               </small>
@@ -794,7 +808,7 @@ function App({
                 Silent MP4 · {w} × {h} · H.264
                 <br />
                 Rendered on this device. Quality adjusts automatically if needed. Keep this tab open
-                until the download starts.
+                until the video is ready.
               </p>
               <button className="primary" onClick={render}>
                 <Download />
@@ -825,16 +839,30 @@ function App({
                   Exported · {attempt.size}p · {attempt.fps} fps
                 </strong>
               )}
-              <video controls playsInline src={result} />
-              {canShare(video) && (
-                <button className="primary" onClick={() => shareVideo(video!).catch(() => {})}>
+              {shareAvailable && (
+                <button className="primary" onClick={shareExport}>
                   <Share />
-                  Save or share video
+                  {appleMobile ? 'Save to Photos' : 'Save or share video'}
                 </button>
               )}
-              <a className={canShare(video) ? 'secondary' : 'primary'} href={result} download={fileName}>
-                Download again
+              {appleMobile && (
+                <p>
+                  {shareAvailable ? (
+                    <>
+                      Choose <strong>Save Video</strong> in the share sheet. Scroll down if needed.
+                    </>
+                  ) : (
+                    <>
+                      Open the downloaded MP4 in Files, then tap <strong>Share → Save Video</strong> to
+                      add it to Photos.
+                    </>
+                  )}
+                </p>
+              )}
+              <a className={shareAvailable ? 'secondary' : 'primary'} href={result} download={fileName}>
+                {appleMobile ? 'Download to Files' : 'Download again'}
               </a>
+              <video controls playsInline preload="metadata" src={result} />
             </>
           )}
           {error && <div className="errors">{error}</div>}

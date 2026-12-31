@@ -6,9 +6,20 @@ export function dimensions(ratio: keyof typeof ratios, size: number) {
   const r = ratios[ratio]
   return [size * Math.max(1, r), size * Math.max(1, 1 / r)].map((x) => Math.round(x / 2) * 2)
 }
-// Phones save a blob download to Files. The share sheet also offers Photos and social apps.
-export const canShare = (file: File | null) =>
-  !!file && matchMedia('(pointer: coarse)').matches && !!navigator.canShare?.({ files: [file] })
+// iPad Safari may identify as a desktop Mac. Only use this for the
+// save instructions and download behaviour, never to assume file support.
+export const appleMobile =
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+export function canShare(file: File | null) {
+  if (!file || typeof navigator.share !== 'function') return false
+  if (!appleMobile && !matchMedia('(pointer: coarse)').matches) return false
+  try {
+    return navigator.canShare?.({ files: [file] }) ?? appleMobile
+  } catch {
+    return false
+  }
+}
 export const shareVideo = (file: File) => navigator.share({ files: [file] })
 
 // Test the same profile, level, frame rate and bitrate that the encoder will use.
