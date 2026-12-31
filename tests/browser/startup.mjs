@@ -14,14 +14,14 @@ try {
   for (let i = 0; i < 2; i++) {
     await p.reload()
     await p.waitForSelector('canvas')
-    assert.equal(await p.locator('.placeMain').count(), 15)
+    assert.equal(await p.locator('.placeMain').count(), 84)
     await p.locator('.project').click()
-    assert.equal(await p.locator('.projects small').count(), 2)
+    assert.equal(await p.locator('.projects small').count(), 1)
     if (i === 0) await p.getByRole('button', { name: 'Close', exact: true }).click()
   }
   await p.locator('.projects button').filter({ hasText: '84 stops' }).click()
   assert.equal(await p.locator('.placeMain').count(), 84)
-  console.log('Two launches opened 15 stops, no duplicates, full 84 stops restored')
+  console.log('Two launches restored the 84-stop project without duplicates')
 } finally {
   await browser.close()
 }

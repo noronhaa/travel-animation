@@ -2,6 +2,7 @@ import { browser, p } from './start.mjs'
 import assert from 'node:assert/strict'
 const click = async (name) => p.getByRole('button', { name, exact: true }).first().click()
 try {
+  await click('Pause')
   await click('Play')
   await p.waitForTimeout(400)
   await click('Pause')
@@ -60,9 +61,7 @@ try {
   await click('Close')
   await p.reload()
   await p.waitForSelector('canvas')
-  assert.equal(await p.locator('.placeMain').count(), 15)
-  await p.locator('.project').click()
-  await p.locator('.projects button').filter({ hasText: 'Testing' }).first().click()
+  assert.equal(await p.locator('.placeMain').count(), 2)
   assert.equal(await p.locator('.project').innerText(), 'Testing')
   assert.equal(await p.locator('.placeMain').last().innerText(), 'Paris test')
   console.log('Project restoration + 1080p export OK')

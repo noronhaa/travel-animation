@@ -22,7 +22,7 @@ try {
   await p.locator('.results button').first().tap()
   await p.locator('.project').tap()
   await p.locator('dialog input').first().fill('Keep me')
-  await p.getByRole('button', { name: /Fresh 2026 Recap/ }).tap()
+  await p.getByRole('button', { name: /Watch demo/ }).tap()
 
   await tap('Settings')
   await tap('45s')

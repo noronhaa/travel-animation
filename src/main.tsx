@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from 'react'
+import { flushSync } from 'react-dom'
 import { createRoot } from 'react-dom/client'
 import { get, set } from 'idb-keyval'
 import {
@@ -15,7 +16,6 @@ import {
   Play,
   Plus,
   Redo2,
-  RotateCcw,
   SkipBack,
   SkipForward,
   Undo2,
@@ -244,28 +244,31 @@ function App({
   atlas,
   initial,
   projects,
+  autoplay,
   example,
 }: {
   atlas: Atlas
   initial: Trip
   projects: Trip[]
+  autoplay: boolean
   example: Stop[]
 }) {
   // Edits make a new object, leaving the unmodified example out of saved projects.
-  const [template, setTemplate] = useState(initial)
+  const [template, setTemplate] = useState<Trip | null>(projects.length ? null : initial)
   const [trip, put] = useState(initial),
     [library, saveAll] = useState(projects),
     [saved, mark] = useState('Saved locally')
   const film = useMemo(() => buildFilm(trip), [trip])
-  const initialPreview = useRef(true)
+  const firstSave = useRef(true)
+  const initialPreview = useRef(!autoplay)
   const [t, time] = useState(() =>
-    initial.stops.length > 2 ? (film.legs[0].start + film.legs[0].end) / 2 : 0,
+    !autoplay && initial.stops.length > 2 ? (film.legs[0].start + film.legs[0].end) / 2 : 0,
   )
-  const [playing, run] = useState(false),
+  const [playing, run] = useState(autoplay),
     [edit, editing] = useState(false),
     [selected, select] = useState(initial.stops.length > 1 ? 1 : 0),
     [modal, open] = useState('')
-  const [mobile, panel] = useState(initial.stops.length ? 'Preview' : 'Journey'),
+  const [mobile, panel] = useState(initial.stops.length > 1 ? 'Preview' : 'Journey'),
     [ready, loaded] = useState(false),
     [error, fail] = useState('')
   const [pinRequest, requestPin] = useState(0)
@@ -292,8 +295,11 @@ function App({
     if (modal) run(false)
   }, [modal])
   useEffect(() => {
-    // Opening the example should neither save a duplicate nor rewrite the library.
-    if (trip === initial && library === projects) return
+    // Skip only the initial load. Undo may return to that same object later.
+    if (firstSave.current) {
+      firstSave.current = false
+      return
+    }
     const list = trip === template ? library : [trip, ...library.filter((p) => p.id !== trip.id)]
     mark('Saving…')
     let live = true
@@ -307,7 +313,7 @@ function App({
     return () => {
       live = false
     }
-  }, [trip, library, initial, projects, template])
+  }, [trip, library, template])
   useEffect(() => {
     if (!playing) return
     const origin = performance.now(),
@@ -370,7 +376,19 @@ function App({
     time(Math.min(t, buildFilm(item).duration))
     run(false)
   }
+  function createTrip() {
+    // Mount the new input before this tap ends so iOS can show the keyboard.
+    flushSync(() => switchTo(newTrip('', [])))
+    document.querySelector<HTMLInputElement>('.quick-search input')?.focus()
+  }
+  function watchDemo() {
+    const fresh = demo(example)
+    setTemplate(fresh)
+    switchTo(fresh)
+    run(true)
+  }
   function switchTo(item: Trip) {
+    initialPreview.current = false
     const others = library.filter((x) => x.id !== trip.id && x.id !== item.id)
     saveAll(trip === template ? others : [trip, ...others])
     put(item)
@@ -537,7 +555,7 @@ function App({
           </button>
         ))}
       </nav>
-      <main>
+      <main className={trip === template ? 'demo-view' : ''}>
         <aside className="left">
           <Journey
             ready={ready}
@@ -607,11 +625,13 @@ function App({
             }}
             onClear={(all) => modify(selected, { points: all ? [] : cur.points?.slice(0, -1) })}
           />
-          <div className="under">
-            {edit
-              ? 'Map editor'
-              : trip.settings.ratio + '  ·  ' + w + ' × ' + h + '  ·  ' + fps + ' fps'}
-          </div>
+          {trip !== template && (
+            <div className="under">
+              {edit
+                ? 'Map editor'
+                : trip.settings.ratio + '  ·  ' + w + ' × ' + h + '  ·  ' + fps + ' fps'}
+            </div>
+          )}
         </div>
         <aside className="right">
           {fullControls ? (
@@ -620,6 +640,16 @@ function App({
             <VideoSettings key={trip.id} film={film} update={update} />
           )}
         </aside>
+        {trip === template && (
+          <div className="demo-start">
+            <p>Turn your travels into an animated video.</p>
+            <button className="primary" onClick={createTrip}>
+              <Plus />
+              Create my trip
+            </button>
+            <small>Free · Unlimited destinations · No sign-up</small>
+          </div>
+        )}
       </main>
       <Timeline film={film} t={t} seek={seek} playing={playing} play={play} next={next} />
       {modal === 'clear' && (
@@ -691,7 +721,7 @@ function App({
             <input value={trip.name} onChange={(e) => change({ name: e.target.value }, 'name')} />
           </label>
           <div className="row wrap">
-            <button className="primary" onClick={() => switchTo(newTrip('', []))}>
+            <button className="primary" onClick={createTrip}>
               <Plus />
               New project
             </button>
@@ -742,16 +772,9 @@ function App({
             ))}
           </div>
           <div className="row between">
-            <button
-              className="text"
-              onClick={() => {
-                const fresh = demo(example)
-                setTemplate(fresh)
-                switchTo(fresh)
-              }}
-            >
-              <RotateCcw />
-              Fresh 2026 Recap · 15 stops
+            <button className="text" onClick={watchDemo}>
+              <Play />
+              Watch demo
             </button>
             <button className="text" onClick={() => open('import')}>
               <Download />
@@ -880,15 +903,26 @@ root.render(
 )
 async function boot() {
   const atlas = new Atlas()
-  const [example, projects] = await Promise.all([
+  const [example, projects, seen] = await Promise.all([
     fetch('/demo.json').then((r) => r.json()) as Promise<Stop[]>,
     get<Trip[]>('trips').catch(() => undefined),
+    get<boolean>('demoSeen').catch(() => false),
     atlas.init(),
     assets(),
   ])
-  const initial = demo(example)
+  const initial = projects?.[0] ?? demo(example)
+  const autoplay = !projects?.length && !seen && !matchMedia('(prefers-reduced-motion: reduce)').matches
   await preload(buildFilm(initial))
-  root.render(<App atlas={atlas} initial={initial} projects={projects || []} example={example} />)
+  if (!seen) void set('demoSeen', true).catch(() => {})
+  root.render(
+    <App
+      autoplay={autoplay}
+      atlas={atlas}
+      initial={initial}
+      projects={projects || []}
+      example={example}
+    />,
+  )
 }
 boot().catch((e) => {
   console.error(e)
